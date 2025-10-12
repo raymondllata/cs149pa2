@@ -10,20 +10,22 @@
 #define DEFAULT_NUM_THREADS 8
 #define DEFAULT_NUM_TIMING_ITERATIONS 3
 
-
-void usage(const char* progname, std::string *testnames, int num_tests) {
+void usage(const char *progname, std::string *testnames, int num_tests)
+{
     printf("Usage: %s [options] testname\n", progname);
     printf("Program Options:\n");
     printf("  -n  --num_threads  <INT>      Number of threads: <INT> (default=%d)\n", DEFAULT_NUM_THREADS);
     printf("  -i  --num_timing_iterations <INT> Number of timing iterations: <INT> (default=%d)\n", DEFAULT_NUM_TIMING_ITERATIONS);
     printf("  -?  --help                    This message\n");
     printf("Valid testnames are:");
-    for(int i = 0; i < num_tests; i++) {
-        printf(" %s%c", testnames[i].c_str(), (char)((i+1 == num_tests) ? '\n' : ','));
+    for (int i = 0; i < num_tests; i++)
+    {
+        printf(" %s%c", testnames[i].c_str(), (char)((i + 1 == num_tests) ? '\n' : ','));
     }
 }
 
-enum TaskSystemType {
+enum TaskSystemType
+{
     SERIAL,
     PARALLEL_SPAWN,
     PARALLEL_THREAD_POOL_SPINNING,
@@ -31,29 +33,39 @@ enum TaskSystemType {
     N_TASKSYS_IMPLS, // This must be in the last position.
 };
 
-ITaskSystem *selectTaskSystemRefImpl(int num_threads, TaskSystemType type) {
+ITaskSystem *selectTaskSystemRefImpl(int num_threads, TaskSystemType type)
+{
     assert(type < N_TASKSYS_IMPLS);
 
-    if (type == SERIAL) {
+    if (type == SERIAL)
+    {
         return new TaskSystemSerial(num_threads);
-    } else if (type == PARALLEL_SPAWN) {
+    }
+    else if (type == PARALLEL_SPAWN)
+    {
         return new TaskSystemParallelSpawn(num_threads);
-    } else if (type == PARALLEL_THREAD_POOL_SPINNING) {
+    }
+    else if (type == PARALLEL_THREAD_POOL_SPINNING)
+    {
         return new TaskSystemParallelThreadPoolSpinning(num_threads);
-    } else if (type == PARALLEL_THREAD_POOL_SLEEPING) {
+    }
+    else if (type == PARALLEL_THREAD_POOL_SLEEPING)
+    {
         return new TaskSystemParallelThreadPoolSleeping(num_threads);
-    } else {
+    }
+    else
+    {
         return NULL;
     }
 }
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
-    const int n_tests = 31;
+    const int n_tests = 33;
     int num_threads = DEFAULT_NUM_THREADS;
     int num_timing_iterations = DEFAULT_NUM_TIMING_ITERATIONS;
 
-    TestResults (*test[n_tests])(ITaskSystem*) = {
+    TestResults (*test[n_tests])(ITaskSystem *) = {
         simpleTestSync,
         simpleTestAsync,
         pingPongEqualTest,
@@ -83,7 +95,8 @@ int main(int argc, char** argv)
         strictGraphDepsSmall,
         strictGraphDepsMedium,
         strictGraphDepsLarge,
-    };
+        pipelineTestSync,
+        pipelineTestAsync};
 
     std::string test_names[n_tests] = {
         "simple_test_sync",
@@ -115,19 +128,24 @@ int main(int argc, char** argv)
         "strict_graph_deps_small_async",
         "strict_graph_deps_med_async",
         "strict_graph_deps_large_async",
+        "pipeline_test_sync",
+        "pipeline_test_async",
+
     };
- 
+
     // Parse commandline options
     int opt;
     static struct option long_options[] = {
-        {"num_threads",           1, 0,  'n'},
-        {"num_timing_iterations", 1, 0,  'i'},
-        {"help",                  0, 0,  '?'},
+        {"num_threads", 1, 0, 'n'},
+        {"num_timing_iterations", 1, 0, 'i'},
+        {"help", 0, 0, '?'},
     };
 
-    while ((opt = getopt_long(argc, argv, "n:i:?", long_options, NULL)) != EOF) {
+    while ((opt = getopt_long(argc, argv, "n:i:?", long_options, NULL)) != EOF)
+    {
 
-        switch (opt) {
+        switch (opt)
+        {
         case 'n':
             num_threads = atoi(optarg);
             break;
@@ -141,7 +159,8 @@ int main(int argc, char** argv)
         }
     }
 
-    if (optind + 1 > argc) {
+    if (optind + 1 > argc)
+    {
         fprintf(stderr, "Error: missing test_name!\n");
         usage(argv[0], test_names, n_tests);
         return 1;
@@ -150,8 +169,10 @@ int main(int argc, char** argv)
     std::string test_name = argv[optind];
 
     bool found = false;
-    for (int test_id = 0; test_id < n_tests; test_id++) {
-        if (test_names[test_id].compare(test_name) != 0) {
+    for (int test_id = 0; test_id < n_tests; test_id++)
+    {
+        if (test_names[test_id].compare(test_name) != 0)
+        {
             continue;
         }
 
@@ -162,27 +183,31 @@ int main(int argc, char** argv)
         printf("============================================================="
                "======================\n");
 
-        for (int i = 0; i < N_TASKSYS_IMPLS; i++) {
+        for (int i = 0; i < N_TASKSYS_IMPLS; i++)
+        {
             double minT = 1e30;
-            for (int j = 0; j < num_timing_iterations; j++) {
+            for (int j = 0; j < num_timing_iterations; j++)
+            {
 
                 // Create a new task system
-                ITaskSystem *t = selectTaskSystemRefImpl(num_threads, (TaskSystemType) i);
+                ITaskSystem *t = selectTaskSystemRefImpl(num_threads, (TaskSystemType)i);
 
                 // Run test
                 TestResults result = test[test_id](t);
 
                 // Check that the test result was correct
-                if (!result.passed) {
+                if (!result.passed)
+                {
                     printf("ERROR: Results did not pass correctness check! (iter=%d, ref_impl=%s)\n",
-                        j, t->name());
+                           j, t->name());
                     exit(1);
                 }
 
                 minT = std::min(minT, result.time);
 
                 // TODO: do this better
-                if( j+1 == num_timing_iterations) {
+                if (j + 1 == num_timing_iterations)
+                {
                     printf("[%s]:\t\t[%.3f] ms\n", t->name(), minT * 1000);
                 }
 
@@ -193,7 +218,8 @@ int main(int argc, char** argv)
         printf("============================================================="
                "======================\n");
     }
-    if (!found) {
+    if (!found)
+    {
         fprintf(stderr, "Error: invalid test_name!\n");
         usage(argv[0], test_names, n_tests);
         return 1;
