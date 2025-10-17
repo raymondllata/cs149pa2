@@ -26,40 +26,82 @@ UNSPECIFIED_NUM_THREADS = -1
 PERF_THRESHOLD = 1.2
 NUM_TEST_RUNS = 5
 
+# LIST_OF_TESTS = [
+#     ("super_super_light", UNSPECIFIED_NUM_THREADS),
+#     ("super_light", UNSPECIFIED_NUM_THREADS),
+#     ("ping_pong_equal", UNSPECIFIED_NUM_THREADS),
+#     ("ping_pong_unequal", UNSPECIFIED_NUM_THREADS),
+#     ("recursive_fibonacci", UNSPECIFIED_NUM_THREADS),
+#     ("math_operations_in_tight_for_loop", UNSPECIFIED_NUM_THREADS),
+#     ("math_operations_in_tight_for_loop_fewer_tasks", UNSPECIFIED_NUM_THREADS),
+#     ("math_operations_in_tight_for_loop_fan_in", UNSPECIFIED_NUM_THREADS),
+#     ("math_operations_in_tight_for_loop_reduction_tree", UNSPECIFIED_NUM_THREADS),
+#     ("spin_between_run_calls", UNSPECIFIED_NUM_THREADS),
+#     ("mandelbrot_chunked", UNSPECIFIED_NUM_THREADS),
+# ]
 LIST_OF_TESTS = [
-    ("super_super_light", UNSPECIFIED_NUM_THREADS),
-    ("super_light", UNSPECIFIED_NUM_THREADS),
-    ("ping_pong_equal", UNSPECIFIED_NUM_THREADS),
-    ("ping_pong_unequal", UNSPECIFIED_NUM_THREADS),
-    ("recursive_fibonacci", UNSPECIFIED_NUM_THREADS),
-    ("math_operations_in_tight_for_loop", UNSPECIFIED_NUM_THREADS),
-    ("math_operations_in_tight_for_loop_fewer_tasks", UNSPECIFIED_NUM_THREADS),
-    ("math_operations_in_tight_for_loop_fan_in", UNSPECIFIED_NUM_THREADS),
-    ("math_operations_in_tight_for_loop_reduction_tree", UNSPECIFIED_NUM_THREADS),
-    ("spin_between_run_calls", UNSPECIFIED_NUM_THREADS),
-    ("mandelbrot_chunked", UNSPECIFIED_NUM_THREADS),
+    ("super_super_light_async", UNSPECIFIED_NUM_THREADS),
+    ("super_light_async", UNSPECIFIED_NUM_THREADS),
+    ("ping_pong_equal_async", UNSPECIFIED_NUM_THREADS),
+    ("ping_pong_unequal_async", UNSPECIFIED_NUM_THREADS),
+    ("recursive_fibonacci_async", UNSPECIFIED_NUM_THREADS),
+    ("math_operations_in_tight_for_loop_async", UNSPECIFIED_NUM_THREADS),
+    ("math_operations_in_tight_for_loop_fan_in_async", UNSPECIFIED_NUM_THREADS),
+    ("math_operations_in_tight_for_loop_reduction_tree_async", UNSPECIFIED_NUM_THREADS),
+    ("spin_between_run_calls_async", UNSPECIFIED_NUM_THREADS),
+    ("mandelbrot_chunked_async", UNSPECIFIED_NUM_THREADS),
+    ("simple_run_deps", UNSPECIFIED_NUM_THREADS),  # simpleRunDepsTest is non-async
 ]
 
-LIST_OF_IMPLEMENTATIONS_ORIG = [
-    "REFERENCE [Serial]",
-    "REFERENCE [Parallel + Always Spawn]",
-    "REFERENCE [Parallel + Thread Pool + Spin]",
-    "REFERENCE [Parallel + Thread Pool + Sleep]",
-    "STUDENT [Serial]",
-    "STUDENT [Parallel + Always Spawn]",
-    "STUDENT [Parallel + Thread Pool + Spin]",
-    "STUDENT [Parallel + Thread Pool + Sleep]",
-]
+
+# LIST_OF_IMPLEMENTATIONS_ORIG = [
+#     "REFERENCE [Serial]",
+#     "REFERENCE [Parallel + Always Spawn]",
+#     "REFERENCE [Parallel + Thread Pool + Spin]",
+#     "REFERENCE [Parallel + Thread Pool + Sleep]",
+#     "STUDENT [Serial]",
+#     "STUDENT [Parallel + Always Spawn]",
+#     "STUDENT [Parallel + Thread Pool + Spin]",
+#     "STUDENT [Parallel + Thread Pool + Sleep]",
+# ]
 
 AUTHORS = ["STUDENT", "REFERENCE"]
 
-LIST_OF_IMPLEMENTATIONS = [
-    "[Serial]",
-    "[Parallel + Always Spawn]",
-    "[Parallel + Thread Pool + Spin]",
-    "[Parallel + Thread Pool + Sleep]",
+# LIST_OF_IMPLEMENTATIONS = [
+#     "[Serial]",
+#     "[Parallel + Always Spawn]",
+#     "[Parallel + Thread Pool + Spin]",
+#     "[Parallel + Thread Pool + Sleep]",
+# ]
+
+TARGET_IMPL = "[Parallel + Thread Pool + Sleep]"
+
+LIST_OF_IMPLEMENTATIONS = [TARGET_IMPL]
+
+LIST_OF_IMPLEMENTATIONS_ORIG = [
+    f"REFERENCE {TARGET_IMPL}",
+    f"STUDENT {TARGET_IMPL}",
 ]
 
+
+# def run_test(cmd, is_reference):
+#     runtimes = {}
+#     try:
+#         output = subprocess.check_output(cmd, shell=True).decode('utf-8')
+#         for line in output.split('\n'):
+#             m = re.match(r'\[(.*)\]:\s+\[(\d+\.\d+)\] ms', line)
+#             if m is not None:
+#                 implementation = m.group(1)
+#                 if is_reference:
+#                     implementation = "REFERENCE [%s]" % implementation
+#                 else:
+#                     implementation = "STUDENT [%s]" % implementation
+#                 runtime = float(m.group(2))
+#                 runtimes[implementation] = [runtime]
+#     except Exception as e:
+#         print(e)
+#         print("%s solution failed correctness check!" % ("REFERENCE" if is_reference else "STUDENT"))
+#     return runtimes
 
 def run_test(cmd, is_reference):
     runtimes = {}
@@ -68,11 +110,11 @@ def run_test(cmd, is_reference):
         for line in output.split('\n'):
             m = re.match(r'\[(.*)\]:\s+\[(\d+\.\d+)\] ms', line)
             if m is not None:
-                implementation = m.group(1)
-                if is_reference:
-                    implementation = "REFERENCE [%s]" % implementation
-                else:
-                    implementation = "STUDENT [%s]" % implementation
+                impl_label = f"[{m.group(1)}]"
+                if impl_label != TARGET_IMPL:
+                    continue  # ignore other implementations
+
+                implementation = f"{'REFERENCE' if is_reference else 'STUDENT'} {impl_label}"
                 runtime = float(m.group(2))
                 runtimes[implementation] = [runtime]
     except Exception as e:

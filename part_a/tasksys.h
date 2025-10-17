@@ -68,10 +68,12 @@ public:
 
     std::atomic<int> next_task;
     std::atomic<int> tasks_done;
+    IRunnable *runnable;
     int total_tasks;
 
+    std::atomic<bool> has_work;
+
     std::atomic<bool> stop;
-    IRunnable *runnable;
 
 private:
     void workTaskHandler();
@@ -99,11 +101,11 @@ public:
 
     std::atomic<int> next_task;
     std::atomic<int> tasks_done;
+    IRunnable *runnable;
     int total_tasks;
 
     std::atomic<bool> stop;
     std::atomic<bool> has_work;
-    IRunnable *runnable;
 
     // Synchronization constructs for child threads
     std::mutex m;

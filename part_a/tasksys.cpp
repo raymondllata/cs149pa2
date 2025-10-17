@@ -125,7 +125,10 @@ const char *TaskSystemParallelThreadPoolSpinning::name()
     return "Parallel + Thread Pool + Spin";
 }
 
-TaskSystemParallelThreadPoolSpinning::TaskSystemParallelThreadPoolSpinning(int num_threads) : ITaskSystem(num_threads), stop(false)
+TaskSystemParallelThreadPoolSpinning::TaskSystemParallelThreadPoolSpinning(int num_threads) : ITaskSystem(num_threads),
+                                                                                              stop(false),
+                                                                                              runnable(nullptr),
+                                                                                              total_tasks(0)
 {
     //
     // TODO: CS149 student implementations may decide to perform setup
@@ -153,6 +156,12 @@ void TaskSystemParallelThreadPoolSpinning::workTaskHandler()
 {
     while (!this->stop)
     {
+        if (!this->has_work.load(std::memory_order_acquire))
+        {
+            std::this_thread::yield();
+            continue;
+        }
+
         int task_id = this->next_task.fetch_add(1);
         if (task_id < this->total_tasks)
         {
@@ -179,12 +188,15 @@ void TaskSystemParallelThreadPoolSpinning::run(IRunnable *runnable, int num_tota
     this->total_tasks = num_total_tasks;
     this->next_task = 0;
     this->tasks_done = 0;
+    this->has_work.store(true, std::memory_order_release);
 
     // Wait until all tasks complete
     while (this->tasks_done.load() < this->total_tasks)
     {
         std::this_thread::yield();
     }
+
+    this->has_work.store(false, std::memory_order_release);
 }
 
 TaskID TaskSystemParallelThreadPoolSpinning::runAsyncWithDeps(IRunnable *runnable, int num_total_tasks,
@@ -247,7 +259,11 @@ void TaskSystemParallelThreadPoolSleeping::workTaskHandler()
     }
 }
 
-TaskSystemParallelThreadPoolSleeping::TaskSystemParallelThreadPoolSleeping(int num_threads) : ITaskSystem(num_threads), stop(false), has_work(false)
+TaskSystemParallelThreadPoolSleeping::TaskSystemParallelThreadPoolSleeping(int num_threads) : ITaskSystem(num_threads),
+                                                                                              stop(false),
+                                                                                              has_work(false),
+                                                                                              runnable(nullptr),
+                                                                                              total_tasks(0)
 {
     //
     // TODO: CS149 student implementations may decide to perform setup
@@ -296,8 +312,19 @@ void TaskSystemParallelThreadPoolSleeping::run(IRunnable *runnable, int num_tota
         this->tasks_done = 0;
         this->has_work = true;
     }
+    int threads_to_wake = std::min(num_total_tasks, (int)workers.size());
 
-    cv.notify_all();
+    if (threads_to_wake >= (int)workers.size())
+    {
+        cv.notify_all();
+    }
+    else
+    {
+        for (int i = 0; i < threads_to_wake; i++)
+        {
+            cv.notify_one();
+        }
+    }
 
     // Wait until all tasks complete
     std::unique_lock<std::mutex> lock(m);
